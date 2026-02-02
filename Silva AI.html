@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="pt-pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Silva AI</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Sohne&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/styles/vs2015.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/highlight.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <style>
+        :root {
+            --sidebar-bg: #171717;
+            --main-bg: #212121;
+            --input-bg: #2f2f2f;
+            --text-primary: #ececec;
+            --text-secondary: #b4b4b4;
+            --accent: #10a37f; /* O verde característico ou branco */
+            --border: #444;
+            --hover: #2f2f2f;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--main-bg);
+            color: var(--text-primary);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* --- Sidebar --- */
+        aside {
+            width: 260px;
+            background-color: var(--sidebar-bg);
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            transition: transform 0.3s ease;
+        }
+
+        .new-chat-btn {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px;
+            border-radius: 6px;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: transparent;
+            color: white;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-size: 0.9rem;
+            margin-bottom: 20px;
+        }
+
+        .new-chat-btn:hover { background-color: var(--hover); }
+
+        .sidebar-history {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .history-item {
+            padding: 10px;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            border-radius: 6px;
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .history-item:hover { background-color: var(--hover); color: white; }
+
+        .user-profile {
+            padding: 15px;
+            border-top: 1px solid #333;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        /* --- Main Chat Area --- */
+        main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            background-color: var(--main-bg);
+        }
+
+        .top-model-bar {
+            padding: 15px 20px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* --- Chat Feed --- */
+        #chat-feed {
+            flex: 1;
+            overflow-y: auto;
+            padding-bottom: 150px;
+            scroll-behavior: smooth;
+        }
+
+        /* Estilo da Mensagem (OpenAI Style) */
+        .message-row {
+            padding: 24px 0;
+            width: 100%;
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+        }
+        
+        .message-row.ai { background-color: #212121; } /* Fundo igual para clean look */
+        .message-row.user { background-color: #212121; }
+
+        .message-content-wrapper {
+            max-width: 768px;
+            margin: 0 auto;
+            display: flex;
+            gap: 20px;
+            padding: 0 20px;
+        }
+
+        .avatar {
+            width: 30px;
+            height: 30px;
+            border-radius: 2px; /* Quadrado arredondado estilo GPT */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .ai .avatar { background-color: #19c37d; color: white; }
+        .user .avatar { background-color: #555; color: white; border-radius: 50%; }
+
+        .text-block {
+            line-height: 1.7;
+            font-size: 1rem;
+            flex: 1;
+            overflow-wrap: break-word;
+        }
+
+        .text-block p { margin-top: 0; margin-bottom: 1rem; }
+        .text-block strong { color: white; font-weight: 600; }
+
+        /* --- Código --- */
+        pre {
+            background: #0d0d0d !important;
+            border-radius: 6px;
+            margin: 15px 0;
+            border: 1px solid #333;
+        }
+        
+        .code-header {
+            background: #343541;
+            color: #d9d9e3;
+            padding: 6px 15px;
+            font-size: 0.75rem;
+            border-top-left-radius: 6px;
+            border-top-right-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        pre code {
+            padding: 15px !important;
+            display: block;
+            overflow-x: auto;
+            background: transparent !important;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 0.9rem;
+        }
+
+        /* --- Input Area --- */
+        .input-area-wrapper {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: linear-gradient(180deg, rgba(33,33,33,0), #212121 20%);
+            padding-bottom: 30px;
+            padding-top: 10px;
+        }
+
+        .input-container {
+            max-width: 768px;
+            margin: 0 auto;
+            position: relative;
+            padding: 0 20px;
+        }
+
+        .input-box {
+            background-color: var(--input-bg);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px; /* Estilo bolha moderna */
+            padding: 14px 50px 14px 16px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: flex-end;
+        }
+
+        textarea {
+            width: 100%;
+            background: transparent;
+            border: none;
+            color: white;
+            font-family: inherit;
+            font-size: 1rem;
+            resize: none;
+            max-height: 200px;
+            outline: none;
+            line-height: 1.5;
+            height: 24px; /* Começa pequeno e cresce */
+        }
+
+        #send-btn {
+            position: absolute;
+            right: 35px;
+            bottom: 20px;
+            background: #19c37d;
+            border: none;
+            color: white;
+            border-radius: 4px;
+            width: 30px;
+            height: 30px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.2s;
+        }
+        #send-btn:disabled { background: transparent; color: #555; cursor: default; }
+
+        .disclaimer {
+            text-align: center;
+            font-size: 0.75rem;
+            color: #666;
+            margin-top: 10px;
+        }
+
+        /* --- Loading Overlay --- */
+        #loading-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #212121;
+            z-index: 999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .spinner {
+            width: 40px; height: 40px;
+            border: 4px solid #333;
+            border-top: 4px solid #19c37d;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        .loading-text { color: #ccc; font-size: 0.9rem; margin-top: 10px; }
+        .loading-bar-bg { width: 300px; height: 4px; background: #333; border-radius: 2px; margin-top: 15px; overflow: hidden;}
+        .loading-bar-fill { height: 100%; background: #19c37d; width: 0%; transition: width 0.3s; }
+
+        /* --- Empty State --- */
+        #empty-state {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 80%;
+            color: white;
+        }
+        .logo-big { font-size: 3rem; margin-bottom: 20px; color: #333; background: #ececec; width: 80px; height: 80px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+        .suggestions { display: flex; gap: 10px; margin-top: 40px; flex-wrap: wrap; justify-content: center;}
+        .suggestion-card { background: #2f2f2f; padding: 12px; border-radius: 8px; width: 150px; font-size: 0.8rem; color: #ccc; cursor: pointer; border: 1px solid transparent; }
+        .suggestion-card:hover { background: #3f3f4f; border-color: #555; }
+
+        /* Mobile Adjustments */
+        @media (max-width: 768px) {
+            aside { display: none; } /* Hide sidebar on mobile for now */
+            .message-content-wrapper { padding: 0 10px; }
+            .input-container { padding: 0 10px; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="loading-overlay">
+        <div class="spinner"></div>
+        <h2 style="color:white; font-weight:500;">A carregar Silva AI</h2>
+        <div class="loading-text" id="status-text">A preparar motor neural (WebGPU)...</div>
+        <div class="loading-bar-bg">
+            <div class="loading-bar-fill" id="progress-fill"></div>
+        </div>
+        <p style="color:#555; font-size: 0.8rem; margin-top:20px; max-width: 400px;">
+            Isto acontece apenas na primeira vez. Estou a baixar a inteligência para o teu navegador.
+        </p>
+    </div>
+
+    <aside>
+        <button class="new-chat-btn" onclick="location.reload()">
+            <i class="fas fa-plus"></i> Nova conversa
+        </button>
+
+        <div class="sidebar-history">
+            <div style="padding: 10px; font-size: 0.75rem; color: #666; font-weight:600;">Hoje</div>
+            <div class="history-item"><i class="far fa-message"></i> Criar código Python</div>
+            <div class="history-item"><i class="far fa-message"></i> Explica a Relatividade</div>
+        </div>
+
+        <div class="user-profile">
+            <div class="avatar user" style="width: 25px; height: 25px; font-size: 0.8rem;">U</div>
+            Utilizador
+        </div>
+    </aside>
+
+    <main>
+        <div class="top-model-bar">
+            Silva AI <span style="font-size: 0.8rem; color: #666; font-weight: 400;">3.5 Turbo (Local)</span>
+        </div>
+
+        <div id="chat-feed">
+            <div id="empty-state">
+                <div class="logo-big"><i class="fas fa-cube"></i></div>
+                <h2 style="color: white; font-weight: 500;">Como posso ajudar hoje?</h2>
+                <div class="suggestions">
+                    <div class="suggestion-card" onclick="fillInput('Cria um código HTML para um site de portfólio.')">💻 Cria um site de portfólio</div>
+                    <div class="suggestion-card" onclick="fillInput('Explica como funciona a gravidade para uma criança.')">🍎 Explica a gravidade</div>
+                    <div class="suggestion-card" onclick="fillInput('Faz um resumo sobre a história de Portugal.')">🇵🇹 História de Portugal</div>
+                </div>
+            </div>
+            </div>
+
+        <div class="input-area-wrapper">
+            <div class="input-container">
+                <div class="input-box">
+                    <textarea id="user-input" placeholder="Envia uma mensagem ao Silva..." rows="1" disabled></textarea>
+                    <button id="send-btn" disabled><i class="fas fa-arrow-up"></i></button>
+                </div>
+                <div class="disclaimer">O Silva AI pode cometer erros. Verifica informações importantes.</div>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import * as webllm from "https://esm.run/@mlc-ai/web-llm";
+
+        // Elementos DOM
+        const chatFeed = document.getElementById('chat-feed');
+        const emptyState = document.getElementById('empty-state');
+        const userInput = document.getElementById('user-input');
+        const sendBtn = document.getElementById('send-btn');
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const statusText = document.getElementById('status-text');
+        const progressFill = document.getElementById('progress-fill');
+
+        // Configuração IA (Modelo rápido e eficiente)
+        const selectedModel = "Llama-3-8B-Instruct-q4f32_1-MLC";
+        let engine = null;
+
+        // Ajustar altura do textarea automaticamente
+        userInput.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+            if(this.value === '') this.style.height = '24px';
+        });
+
+        // Callback de Progresso
+        const initProgressCallback = (report) => {
+            console.log(report);
+            statusText.innerText = report.text;
+            if (report.progress) {
+                progressFill.style.width = (report.progress * 100) + '%';
+            }
+        };
+
+        // Inicializar Sistema
+        async function initAI() {
+            try {
+                // Verificar WebGPU
+                if (!navigator.gpu) {
+                    throw new Error("O teu navegador não suporta WebGPU. Tenta Chrome ou Edge atualizados.");
+                }
+
+                engine = await webllm.CreateMLCEngine(
+                    selectedModel,
+                    { initProgressCallback: initProgressCallback }
+                );
+
+                // Carregamento concluído
+                loadingOverlay.style.opacity = '0';
+                setTimeout(() => {
+                    loadingOverlay.style.display = 'none';
+                    emptyState.style.display = 'flex'; // Mostrar ecra inicial
+                }, 500);
+
+                userInput.disabled = false;
+                sendBtn.disabled = false;
+                userInput.focus();
+
+            } catch (err) {
+                statusText.innerText = "Erro Crítico: " + err.message;
+                statusText.style.color = "#ff4444";
+                progressFill.style.background = "#ff4444";
+            }
+        }
+
+        window.fillInput = (text) => {
+            userInput.value = text;
+            userInput.style.height = 'auto'; // Recalcular
+            userInput.focus();
+        }
+
+        // Renderizar Mensagem
+        function appendMessage(role, text) {
+            emptyState.style.display = 'none'; // Esconder logo inicial
+
+            const row = document.createElement('div');
+            row.className = `message-row ${role}`;
+            
+            const avatarIcon = role === 'user' ? 'U' : '<i class="fas fa-cube"></i>';
+            const avatarClass = role === 'user' ? 'user' : 'ai';
+            
+            // Markdown Parsing seguro
+            marked.setOptions({
+                highlight: function(code, lang) {
+                    const language = highlight.getLanguage(lang) ? lang : 'plaintext';
+                    return highlight.highlight(code, { language }).value;
+                }
+            });
+
+            // Estrutura HTML da mensagem
+            row.innerHTML = `
+                <div class="message-content-wrapper">
+                    <div class="avatar ${avatarClass}">${avatarIcon}</div>
+                    <div class="text-block">${role === 'user' ? text : ''}</div>
+                </div>
+            `;
+
+            chatFeed.appendChild(row);
+            return row.querySelector('.text-block'); // Retorna div para streaming
+        }
+
+        // Lógica de Envio
+        async function sendMessage() {
+            const text = userInput.value.trim();
+            if (!text || !engine) return;
+
+            // Reset Input
+            userInput.value = '';
+            userInput.style.height = '24px';
+            sendBtn.disabled = true;
+
+            // Adicionar msg utilizador
+            // Nota: Para user não usamos markdown para ser mais rápido visualmente
+            const userRow = document.createElement('div');
+            userRow.className = 'message-row user';
+            userRow.innerHTML = `
+                <div class="message-content-wrapper">
+                    <div class="avatar user">U</div>
+                    <div class="text-block" style="white-space: pre-wrap;">${text}</div>
+                </div>`;
+            chatFeed.appendChild(userRow);
+            emptyState.style.display = 'none';
+
+            // Preparar msg IA
+            const aiContentDiv = appendMessage('ai', '');
+            aiContentDiv.innerHTML = '<span class="typing">▋</span>';
+            chatFeed.scrollTop = chatFeed.scrollHeight;
+
+            let fullResponse = "";
+
+            try {
+                const chunks = await engine.chat.completions.create({
+                    messages: [
+                        { role: "system", content: "Tu és o Silva AI. Um assistente útil, perito em código e muito inteligente. Respondes sempre em Português." },
+                        { role: "user", content: text }
+                    ],
+                    stream: true,
+                    temperature: 0.7
+                });
+
+                for await (const chunk of chunks) {
+                    const delta = chunk.choices[0]?.delta.content || "";
+                    fullResponse += delta;
+                    
+                    // Renderizar Markdown + Código em tempo real
+                    aiContentDiv.innerHTML = marked.parse(fullResponse);
+                    
+                    // Adicionar cabeçalhos bonitos aos blocos de código
+                    aiContentDiv.querySelectorAll('pre').forEach(pre => {
+                        if(!pre.querySelector('.code-header')) {
+                            const langClass = pre.querySelector('code').className;
+                            const lang = langClass.replace('language-', '') || 'code';
+                            const header = document.createElement('div');
+                            header.className = 'code-header';
+                            header.innerHTML = `<span>${lang}</span> <span><i class="fas fa-copy"></i></span>`;
+                            pre.insertBefore(header, pre.firstChild);
+                        }
+                    });
+
+                    // Highlight sintaxe
+                    aiContentDiv.querySelectorAll('pre code').forEach((block) => {
+                        hljs.highlightElement(block);
+                    });
+                }
+
+            } catch (err) {
+                aiContentDiv.innerHTML += `<br><span style="color:red">Erro: ${err.message}</span>`;
+            } finally {
+                sendBtn.disabled = false;
+                chatFeed.scrollTop = chatFeed.scrollHeight; // Scroll final
+            }
+        }
+
+        sendBtn.addEventListener('click', sendMessage);
+        userInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+
+        // Iniciar tudo
+        initAI();
+
+    </script>
+</body>
+</html>
